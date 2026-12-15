@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from bridge.demo_page import PAGE  # noqa: E402
+from bridge.demo_page import PAGE, render  # noqa: E402
 
 
 class TestDemoPageStaysADemo(unittest.TestCase):
@@ -148,6 +148,25 @@ class TestSuggestedQuestions(unittest.TestCase):
         for referring in ("dazu", "davon", "darüber", "dieser Punkt"):
             self.assertNotIn(f'"{referring}', block)
             self.assertNotIn(f" {referring} ", block)
+
+
+class TestLinksGoToTheConfiguredLms(unittest.TestCase):
+    """Citation links point at the Stud.IP the operator configured, never at a
+    host written into the page."""
+
+    def test_the_page_names_no_host_of_its_own(self):
+        self.assertNotIn("https://studip.", PAGE)
+        self.assertNotRegex(PAGE, r"https://[a-z0-9.-]+\.(de|org|edu)/")
+
+    def test_the_configured_host_is_filled_in(self):
+        page = render("https://lms.example.org/")
+        self.assertIn('"https://lms.example.org"', page)
+        self.assertNotIn("__STUDIP_URL__", page)
+
+    def test_without_a_host_there_are_no_links(self):
+        # The script returns no link for an empty base rather than a relative
+        # URL into the bridge itself.
+        self.assertIn('const STUDIP = "";', render(""))
 
 
 if __name__ == "__main__":

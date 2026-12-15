@@ -22,6 +22,8 @@ No build step, no framework, no dependency: one string of HTML, served from
 
 from __future__ import annotations
 
+import json
+
 PAGE = """<!doctype html>
 <html lang="de">
 <head>
@@ -148,6 +150,8 @@ PAGE = """<!doctype html>
 
 </div>
 <script>
+// Filled in by render() from STUDIP_URL; empty means citations get no link.
+const STUDIP = __STUDIP_URL__;
 const $ = s => document.querySelector(s);
 
 // Accept what a person actually types: a bare course id, a pasted Stud.IP URL,
@@ -168,11 +172,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c =>
 function sourceLink(src, ref_) {
   const ref = src.activity_ref || "";
   const m = ref_.match(/^studip:([0-9a-f]{32})/);
+  if (!STUDIP) return null;
   if (m && ref.includes(":file:")) {
     const fid = ref.split(":file:")[1];
-    return `https://studip.uni-osnabrueck.de/sendfile.php?type=0&file_id=${fid}`;
+    return `${STUDIP}/sendfile.php?type=0&file_id=${fid}`;
   }
-  if (m) return `https://studip.uni-osnabrueck.de/dispatch.php/course/overview?cid=${m[1]}`;
+  if (m) return `${STUDIP}/dispatch.php/course/overview?cid=${m[1]}`;
   return null;
 }
 
@@ -345,3 +350,9 @@ setInterval(jobs, 5000);
 </body>
 </html>
 """
+
+
+def render(studip_url: str) -> str:
+    """The page with the configured Stud.IP filled in, so citation links go to
+    the operator's own instance."""
+    return PAGE.replace("__STUDIP_URL__", json.dumps((studip_url or "").rstrip("/")))

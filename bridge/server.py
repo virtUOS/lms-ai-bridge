@@ -32,7 +32,7 @@ from .contract import (
     namespace_of,
 )
 from .providers.builtin_retrieval import BuiltinRetrieval
-from .demo_page import PAGE
+from .demo_page import render as render_demo_page
 from .jobs import JobRunner
 from .mcp_server import (HEADER_MISMATCH, UNSUPPORTED_PROTOCOL_VERSION,
                          handle as mcp_handle, header_mismatch as mcp_header_mismatch,
@@ -290,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
         # A demo surface, not a product — see bridge/demo_page.py. Served from
         # the bridge so there is no build step and nothing extra to run.
         if route in ("/demo", "/demo/index.html"):
-            return self._send_html(PAGE)
+            return self._send_html(render_demo_page(os.environ.get("STUDIP_URL", "")))
 
         # What is still being transcribed for a course. The demo polls this to
         # show that questions are answerable while recordings are processing;
