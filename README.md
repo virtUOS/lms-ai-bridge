@@ -27,9 +27,9 @@ extraction can know:
 **It deliberately does not** try to be a RAG engine. Retrieval, chunking and
 embedding are included so the adapters could be tested end to end, and as a
 fallback for an institution that has no store of its own — not as a
-contribution. Two funded German teams (ByCS/ISB's `local_ai_content` and
-OSKI.nrw's LMS-RAG) are building engines for Moodle, and the LernKI project has
-its own; the point here is to feed whichever one an institution runs.
+contribution. Others are building such engines (for Moodle, ByCS/ISB's
+`local_ai_content` and OSKI.nrw's LMS-RAG); the point here is to feed whichever
+one an institution runs.
 
 ```
   Moodle        ILIAS        Stud.IP          ← thin adapters, one per platform
@@ -49,12 +49,12 @@ No AI infrastructure is bundled. Chat, embeddings, transcription and reading
 images are interfaces configured from the environment, so an institution uses what it
 already operates:
 
-| Capability | Contract | Example in use here |
+| Capability | Contract | Examples |
 |---|---|---|
-| Chat | any OpenAI-compatible endpoint | a LiteLLM gateway |
-| Retrieval | `RetrievalProvider` | `bge-m3` embeddings, or a lexical fallback |
-| Transcription | `TranscriptionProvider` | WhisperX/MurmurAI, or plain Whisper |
-| Reading scans and images | OpenAI-compatible chat with one image, `IMAGE_TEXT_MODEL` + `IMAGE_TEXT_MODE` (`ocr` or `vision`) | an OCR model, or any vision model on the gateway; off unless set |
+| Chat | any OpenAI-compatible endpoint | a gateway, a vLLM server, a hosted API |
+| Retrieval | `RetrievalProvider` | an embedding model, or a lexical fallback |
+| Transcription | `TranscriptionProvider` | a WhisperX server, or plain Whisper |
+| Reading scans and images | OpenAI-compatible chat with one image, `IMAGE_TEXT_MODEL` + `IMAGE_TEXT_MODE` (`ocr` or `vision`) | an OCR model, or any vision model; off unless set |
 
 Where nothing is configured, the fallbacks keep working — worse, and honestly
 labelled. `GET /v1/capabilities` reports which is live, so an LMS adapter can
@@ -81,13 +81,12 @@ not. [EXTRACTION.md](EXTRACTION.md) has the measurements.
 
 ## What works
 
-Verified against a production Stud.IP instance:
+Verified against live instances:
 
 - **Documents** — PDF (per page), `.pptx`/`.odp` (per slide, including speaker
   notes), `.xlsx`/`.ods` (per sheet), `.docx`/`.odt`
 - **Courseware** — per chapter, with the chapter title as the locator. On some
-  courses this is *all* the content: of six courses surveyed, four had
-  Courseware and three of those had no files at all
+  courses this is *all* the content
 - **Audio and video** — transcribed in the background so indexing never
   blocks; timestamps as locators, speaker labels where the ASR server provides
   them. All three adapters send recordings; files over 200 MB are skipped,
@@ -95,10 +94,9 @@ Verified against a production Stud.IP instance:
 - **Moodle pages and books** — a page as one document, a book one per chapter
 - **Governance metadata** — licence and download permission per file
 
-Adapters: **Stud.IP** and **Moodle** both work against courses with content,
-extracting file contents with page and slide locators; **ILIAS** likewise, over
-the core SOAP interface (the RESTPlugin it first assumed does not exist for
-ILIAS 10), verified end to end against a live ILIAS 10.11 on 2026-09-22.
+Adapters: **Stud.IP**, **Moodle** and **ILIAS** all work against courses with
+content, extracting file contents with page and slide locators. ILIAS is read
+over its core SOAP interface; ILIAS 10 has no REST API in core.
 
 ## What does not work yet
 
@@ -141,9 +139,8 @@ anything to a student — Moodle's interface is Moodle's job.
 Why a bridge rather than a plugin: without it, each of Moodle, ILIAS and Stud.IP
 needs its own answer to *which model, where do embeddings come from, how do we
 transcribe, who pays, what is the retention policy* — nine implementations
-across three platforms, which is what the research found happening. With it: one
-contract, three thin adapters, and every AI capability is a slot filled by
-whatever the institution already runs.
+across three platforms. With it: one contract, three thin adapters, and every AI
+capability is a slot filled by whatever the institution already runs.
 
 ## As an MCP server
 
@@ -220,14 +217,10 @@ asked for views see the tools exactly as before. Tried with LibreChat
 v0.8.9-rc1 (`mcpSettings.apps: true`, `mcpAppSandbox.url` on a separate
 origin), which asks the user to approve each message a view sends.
 
-**Who this is for.** The MCP server runs *as the user*, with that user's own
-LMS credentials — so it can only extract what they may see, and per-user
-authorisation costs nothing. That makes it the right shape for individuals
-and for other AI applications. It is **not** how course data reaches HAWKI:
-HAWKI has its own store and resolves permissions through an admin-level LMS
-connection, and pointing it at this server with admin credentials would put
-that problem back on the bridge. See [HAWKI.md] in the research repository
-(internal) for the division of labour.
+**Who this is for.** Over stdio, the MCP server runs *as the user*, with that
+user's own LMS credentials — so it can only extract what they may see, and
+per-user authorisation costs nothing. That makes it the right shape for
+individuals and for other AI applications.
 
 ## Seeing it work
 
@@ -274,30 +267,19 @@ simply gets a shorter citation. Since 2026-09-23 a source also carries
 `UNDEF_LICENSE` for "none chosen"), empty where the LMS reports none — Moodle
 and ILIAS do not. It is stored, not enforced: nothing is filtered on it yet.
 
-## What is verified, and what is not
+## What is verified
 
-Verified against live instances on 2026-08-24:
+Verified against live instances:
 
 | | Result |
 |---|---|
 | Bridge, end to end | **works** — index, grounded retrieval with citations, forget |
-| Stud.IP adapter | **works** against `studip-test.uni-osnabrueck.de` (JSON-API, HTTP Basic, no admin rights needed) |
-| Moodle adapter | **works** against `moodle-test-virtuos-openstack.uni-osnabrueck.de` (Moodle 5.1.3+): course description, module text and **file contents with page locators** — 36 documents and 97k characters from one course |
-| ILIAS adapter | **works, 2026-09-22** against `lms-ai-bridge.test.hs-osnabrueck.de` (ILIAS 10.11, core SOAP, a read-only account): course description, syllabus and **file contents with page locators** — 37 documents from a seeded course, the scanned PDF refused with the OCR message. `./demo-ilias.sh 86` |
+| Stud.IP adapter | **works** against Stud.IP 6 (JSON-API, HTTP Basic, no admin rights needed) |
+| Moodle adapter | **works** against Moodle 5.1 (web services, a read-only token): course description, module text, pages and books, **file contents with page locators**, recordings |
+| ILIAS adapter | **works** against ILIAS 10.11 (core SOAP, a read-only account): course description, syllabus, **file contents with page locators**, recordings |
 
-**Verified against a course with content, 2026-08-27.** The first three test
-courses returned *zero* documents — not a bug: `core_course_get_contents`
-exposes section summaries and module descriptions, and those courses had
-neither. On a seeded course it returns the course description and one document
-per module.
-
-Two things worth knowing. `core_course_get_contents` does **not** return the
-course-level summary, so the adapter fetches it separately — without that, the
-one text field a lecturer reliably fills in produces no document at all. And
-**the token must be appended to `fileurl` with `&`, not `?`**: that URL already
-carries `?forcedownload=1`, and a second query string makes Moodle answer
-**HTTP 200 with a JSON error body** saying the token is missing while one is
-plainly being sent.
+Per-platform download quirks, such as Moodle's token on file URLs, are in
+[EXTRACTION.md](EXTRACTION.md).
 
 ## File extraction
 
@@ -313,6 +295,9 @@ page or slide**. That is what fills `Source.locator`: a citation of
 | `.xlsx`, `.ods` | per sheet |
 | `.docx`, `.odt` | whole document |
 | Stud.IP Courseware | per chapter |
+| Moodle page | whole page |
+| Moodle book | per chapter |
+| Audio and video | per stretch of speech, with timestamps |
 
 **Install `poppler-utils`.** PDF text comes from `pdftotext` when it is
 installed and from a much weaker built-in reader when it is not — on real
@@ -334,21 +319,6 @@ indexing run.
 > Details — measurements, per-platform download quirks, what Courseware
 > deliberately does not index — are in **[EXTRACTION.md](EXTRACTION.md)**.
 
-## An unexpected finding: Stud.IP is the easier platform
-
-Contrary to what the platform research assumed, Stud.IP exposes far more
-indexable text than Moodle:
-
-- **Stud.IP** — `wiki-pages`, `courseware-units`, `file-refs`, `folders`, `news`,
-  the full `forum-*` tree.
-- **Moodle** — section summaries and module descriptions, via one call.
-
-The Stud.IP JSON-API also turned out to carry more than content. See
-The Stud.IP KI-Toolbox exposes **per-course AI rules
-over REST** and runs an **OpenID Connect provider**. The rules being
-machine-readable means a tool can honour a course's AI policy rather than
-reimplement it — a governance primitive neither Moodle nor ILIAS has.
-
 ## Layout
 
 ```
@@ -366,6 +336,7 @@ bridge/
     external_stub.py          how ByCS / OSKI would plug in — deliberately unimplemented
 adapters/
   moodle_adapter.py           Moodle web services → bridge
+  ilias_adapter.py            ILIAS SOAP → bridge
   studip_adapter.py           Stud.IP JSON-API → bridge
   studip_probe.py             what can this account see?
   studip_inspect.py           what is extractable from one course?
