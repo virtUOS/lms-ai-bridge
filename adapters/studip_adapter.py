@@ -310,7 +310,7 @@ def fetch_course_files(course_id: str, limit: int = 25,
 
 
 def fetch_course_media(course_id: str, limit: int = 25,
-                      max_mb: int = 200) -> list[dict]:
+                      max_mb: int = 200, course_name: str = "") -> list[dict]:
     """Collect audio and video for the bridge to transcribe in the background.
 
     Returns entries for `/v1/index`'s `media` list — the file's bytes, not its
@@ -333,6 +333,7 @@ def fetch_course_media(course_id: str, limit: int = 25,
         return []
 
     media: list[dict] = []
+    folders: dict[str, str] | None = None
     for ref in refs.get("data", []) or []:
         a = ref.get("attributes", {}) or {}
         name = str(a.get("name", "")) or "Aufnahme"
@@ -360,10 +361,15 @@ def fetch_course_media(course_id: str, limit: int = 25,
         licence = _licence_of(ref)
         print(f"  {name}: {len(blob) / 1_000_000:.1f} MB queued for transcription "
               f"[licence: {licence or 'not reported'}]", file=sys.stderr)
+        if folders is None:
+            # Looked up once, and only for a course that has a recording.
+            folders = _folder_names(course_id)
         media.append({
             "activity_ref": f"studip:{course_id}:file:{ref_id}",
             "title": name,
             "licence": licence,
+            "course_name": course_name,
+            "folder": _folder_of(ref, folders),
             "content_base64": base64.b64encode(blob).decode("ascii"),
         })
     return media
@@ -543,7 +549,8 @@ def index_course(course_id: str, with_media: bool = True) -> dict:
 
     media: list[dict] = []
     if with_media and _bridge_can_transcribe():
-        media = fetch_course_media(course_id)
+        name = next((d["course_name"] for d in docs if d.get("course_name")), "")
+        media = fetch_course_media(course_id, course_name=name)
 
     if not docs and not scans and not media:
         raise RuntimeError(f"no indexable text found in Stud.IP course {course_id}")

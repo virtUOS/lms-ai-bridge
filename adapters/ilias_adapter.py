@@ -38,8 +38,9 @@ instance).
 
 ## What this does not do
 
-Same boundaries as the other adapters: no images, no OCR, no legacy Office
-formats. ILIAS-specific: learning modules, wikis and content pages are
+Same boundaries as the other adapters: no legacy Office formats; scans and
+images only when the bridge can read them, recordings only when it can
+transcribe them. ILIAS-specific: learning modules, wikis and content pages are
 *not* read yet — SOAP has no operation returning their page text, so that
 would go through the export machinery (`getIMSManifestXML` and friends) or a
 page-level query, both open questions. Files and the course description are
@@ -67,6 +68,7 @@ from bridge.extract import (  # noqa: E402
     ScannedPdfError,
     extract_pdf_pages_with_engine,
 )
+from bridge.providers.transcription import is_transcribable  # noqa: E402
 from bridge.scans import add_scan, is_image, short_pages  # noqa: E402
 from bridge.extract_office import (  # noqa: E402
     OfficeExtractionError,
@@ -80,6 +82,10 @@ ILIAS_URL = os.environ.get("ILIAS_URL", "").rstrip("/")
 ILIAS_CLIENT = os.environ.get("ILIAS_CLIENT", "")
 ILIAS_USER = os.environ.get("ILIAS_USER", "")
 ILIAS_PASSWORD = os.environ.get("ILIAS_PASSWORD", "")
+
+# Recordings travel to the bridge base64-encoded inside a JSON body, as on
+# Stud.IP (see fetch_course_media there): above this size they are not sent.
+MEDIA_MAX_MB = 200
 
 _TAG = re.compile(r"<[^>]+>")
 _EXTRACTABLE = re.compile(r"\.(pdf|docx|pptx|xlsx)$", re.IGNORECASE)
@@ -240,11 +246,13 @@ def parse_file_xml(xml: str) -> tuple[str, str, bytes | None]:
 
 
 def _file_documents(sid: str, course_ref: str, item: dict, course_name: str,
-                    folder: str, scans: list | None = None) -> list[dict]:
+                    folder: str, scans: list | None = None,
+                    media: list | None = None) -> list[dict]:
     """One document per page or slide of a file object, same as the other
     adapters, so a citation reads "S. 12" or "Folie 4" whichever LMS it
     came from. With a `scans` list, scans and images go there for the bridge
-    to read (bridge/scans.py)."""
+    to read (bridge/scans.py); with a `media` list, audio and video go there
+    for the bridge to transcribe."""
     name = item["title"]
     ref_id = item["ref_id"]
     try:
@@ -261,6 +269,20 @@ def _file_documents(sid: str, course_ref: str, item: dict, course_name: str,
              "course_name": course_name, "folder": folder}
     if scans is not None and is_image(filename):
         add_scan(scans, blob, **where)
+        return []
+    if media is not None and is_transcribable(filename):
+        # SOAP has already sent the bytes inline, so this cap cannot save the
+        # download; it keeps an oversized file out of the request to the bridge.
+        if len(blob) > MEDIA_MAX_MB * 1_000_000:
+            print(f"  skipped {filename}: {len(blob) / 1_000_000:.0f} MB exceeds the "
+                  f"{MEDIA_MAX_MB} MB limit for inline upload", file=sys.stderr)
+            return []
+        print(f"  {filename}: {len(blob) / 1_000_000:.1f} MB queued for transcription",
+              file=sys.stderr)
+        # Titled with the filename, not the object title: titles usually lose
+        # the extension, and the transcriber tells the format from the name.
+        media.append({**where, "title": filename,
+                      "content_base64": base64.b64encode(blob).decode("ascii")})
         return []
     if not _EXTRACTABLE.search(filename):
         print(f"  skipped {filename}: no extractor for this format", file=sys.stderr)
@@ -311,7 +333,7 @@ def _file_documents(sid: str, course_ref: str, item: dict, course_name: str,
 
 def _walk(sid: str, course_ref: str, ref_id: str, course_name: str,
           folder: str, docs: list[dict], depth: int = 0,
-          scans: list | None = None) -> None:
+          scans: list | None = None, media: list | None = None) -> None:
     if depth > 8:
         return
     # No `user_id`: the writer behind getTreeChilds runs a permission check
@@ -322,7 +344,7 @@ def _walk(sid: str, course_ref: str, ref_id: str, course_name: str,
     for item in parse_tree_xml(tree):
         if item["type"] == _FILE_TYPE:
             docs.extend(_file_documents(sid, course_ref, item, course_name, folder,
-                                        scans=scans))
+                                        scans=scans, media=media))
         elif item["type"] in _CONTAINER_TYPES and item["ref_id"]:
             sub = f"{folder}/{item['title']}" if folder else item["title"]
             if item["description"]:
@@ -336,7 +358,7 @@ def _walk(sid: str, course_ref: str, ref_id: str, course_name: str,
                     }
                 )
             _walk(sid, course_ref, item["ref_id"], course_name, sub, docs, depth + 1,
-                  scans=scans)
+                  scans=scans, media=media)
         elif item["description"] and len(item["description"]) >= 40:
             # Any other object contributes only its description — honest
             # about what SOAP gives us, which is metadata, not content.
@@ -352,7 +374,8 @@ def _walk(sid: str, course_ref: str, ref_id: str, course_name: str,
 
 
 def fetch_course_documents(ref_id: str, sid: str | None = None,
-                           scans: list | None = None) -> tuple[str, list[dict]]:
+                           scans: list | None = None,
+                           media: list | None = None) -> tuple[str, list[dict]]:
     """Return (course_ref, documents) for the course at `ref_id`."""
     own_session = sid is None
     sid = sid or login()
@@ -372,7 +395,7 @@ def fetch_course_documents(ref_id: str, sid: str | None = None,
                         "course_name": title,
                     }
                 )
-        _walk(sid, course_ref, ref_id, title, "", docs, scans=scans)
+        _walk(sid, course_ref, ref_id, title, "", docs, scans=scans, media=media)
     finally:
         if own_session:
             logout(sid)
@@ -399,14 +422,18 @@ def bridge_post(path: str, payload: dict) -> dict:
 
 
 def index_course(ref_id: str) -> dict:
-    # Scans only when the bridge can read them: no upload it cannot use.
+    # Scans and recordings only when the bridge can read or transcribe them:
+    # no upload it cannot use.
     scans: list[dict] | None = [] if _bridge_offers("image_text") else None
-    course_ref, docs = fetch_course_documents(ref_id, scans=scans)
-    if not docs and not scans:
+    media: list[dict] | None = [] if _bridge_offers("transcription") else None
+    course_ref, docs = fetch_course_documents(ref_id, scans=scans, media=media)
+    if not docs and not scans and not media:
         raise RuntimeError(f"no indexable text found in ILIAS course {ref_id}")
     payload = {"course_ref": course_ref, "documents": docs, "replace": True}
     if scans:
         payload["scans"] = scans
+    if media:
+        payload["media"] = media
     return bridge_post("/v1/index", payload)
 
 def _bridge_offers(capability: str) -> bool:

@@ -592,19 +592,21 @@ class Handler(BaseHTTPRequestHandler):
         for item in media:
             if not isinstance(item, dict) or not item.get("content_base64"):
                 continue
-            title = str(item.get("title") or "Aufnahme")
-            activity_ref = str(item.get("activity_ref") or "")
-            licence = str(item.get("licence") or "")
+            # The same fields a scan keeps, so a transcript's citation names the
+            # course and folder as well as the file and the time.
+            meta = {k: str(item.get(k) or "") for k in
+                    ("activity_ref", "title", "licence", "course_name", "folder")}
+            meta["title"] = meta["title"] or "Aufnahme"
+            title = meta["title"]
             try:
                 blob = base64.b64decode(item["content_base64"])
             except (ValueError, TypeError):
                 continue
 
-            def work(blob=blob, title=title, activity_ref=activity_ref, licence=licence):
-                units = self.transcription_provider.transcribe(blob, title)
+            def work(blob=blob, meta=meta):
+                units = self.transcription_provider.transcribe(blob, meta["title"])
                 docs = [
-                    {"activity_ref": activity_ref, "title": title,
-                     "locator": locator, "text": text, "licence": licence}
+                    {**meta, "locator": locator, "text": text}
                     for locator, text in units if text.strip()
                 ]
                 if docs:

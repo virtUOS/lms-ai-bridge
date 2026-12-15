@@ -170,5 +170,97 @@ class TestFileExtraction(unittest.TestCase):
         self.assertFalse([d for d in docs if "[Datei:" in d["text"]], docs)
 
 
+class TestTextActivities(unittest.TestCase):
+    """Pages and books are text a lecturer wrote in Moodle itself.
+
+    `core_course_get_contents` delivers their text as `index.html` files, which
+    the adapter skipped as "no extractor for this format" until 2026-12. The
+    shapes below are copied from a live Moodle 5.1 (2026-12-15): a page has one
+    `index.html` with size 0 and no mimetype; a book has a `structure` entry and
+    one `index.html` per chapter, carrying the chapter title in `content`.
+    """
+
+    BASE = "https://moodle.example/webservice/pluginfile.php"
+    PAGE = {
+        "id": 44, "name": "Prompting-Grundlagen", "modname": "page",
+        "contents": [{
+            "type": "file", "filename": "index.html", "filepath": "/", "filesize": 0,
+            "fileurl": f"{BASE}/98/mod_page/content/index.html?forcedownload=1"}],
+    }
+    BOOK = {
+        "id": 46, "name": "Leitfaden: KI in der Lehre", "modname": "book",
+        "contents": [
+            {"type": "content", "filename": "structure", "filepath": "/", "filesize": 0,
+             "fileurl": None,
+             "content": '[{"title":"Kapitel 1: Datenschutz","href":"2\\/index.html"},'
+                        '{"title":"Kapitel 2: Kennzeichnung","href":"3\\/index.html"}]'},
+            {"type": "file", "filename": "index.html", "filepath": "/2/", "filesize": 0,
+             "fileurl": f"{BASE}/100/mod_book/chapter/2/index.html",
+             "content": "Kapitel 1: Datenschutz"},
+            {"type": "file", "filename": "index.html", "filepath": "/3/", "filesize": 0,
+             "fileurl": f"{BASE}/100/mod_book/chapter/3/index.html",
+             "content": "Kapitel 2: Kennzeichnung"},
+        ],
+    }
+    HTML = {
+        "98/mod_page/content/index.html": (
+            '<div class="no-overflow"><h3>Wie ein guter Prompt aufgebaut ist</h3>\r\n'
+            '<p>Ein guter Prompt nennt vier Dinge: eine <strong>Rolle</strong>, die '
+            '<strong>Aufgabe</strong>, den <strong>Kontext</strong> und das gew&uuml;nschte '
+            '<strong>Format</strong>. Wir merken uns das als Merkregel RAKF.</p></div>'),
+        "100/mod_book/chapter/2/index.html": (
+            '<h3>1. Kapitel 1: Datenschutz</h3><div class="no-overflow"><p>Personenbezogene '
+            'Daten von Studierenden gehören nicht in externe KI-Dienste.</p></div>'),
+        "100/mod_book/chapter/3/index.html": (
+            '<h3>2. Kapitel 2: Kennzeichnung</h3><div class="no-overflow"><p>KI-generierte '
+            'Prüfungsaufgaben werden im Kurs gekennzeichnet.</p></div>'),
+    }
+
+    def _fetch(self, *modules):
+        sections = [{"id": 13, "name": "Woche 2", "summary": "", "modules": list(modules)}]
+
+        def call(function, **params):
+            return sections if function == "core_course_get_contents" else []
+
+        def download(url):
+            key = url.split("pluginfile.php/")[1].split("?")[0]
+            return self.HTML[key].encode("utf-8")
+
+        with mock.patch.object(moodle_adapter, "moodle_call", side_effect=call), \
+             mock.patch.object(moodle_adapter, "moodle_download", download):
+            return moodle_adapter.fetch_course_documents(5)[1]
+
+    def test_a_page_becomes_one_document_under_its_own_name(self):
+        docs = self._fetch(self.PAGE)
+        self.assertEqual(len(docs), 1, docs)
+        doc = docs[0]
+        self.assertEqual(doc["title"], "Prompting-Grundlagen")
+        self.assertIn("Merkregel RAKF", doc["text"])
+        self.assertIn("gewünschte", doc["text"])
+        self.assertNotIn("<", doc["text"])
+        # mod/page/view.php is where the link has to go (bridge/documents.py).
+        self.assertEqual(doc["activity_ref"], "moodle:5:file:44:page:index.html")
+        self.assertEqual(doc["folder"], "Woche 2")
+
+    def test_a_book_gives_one_document_per_chapter_cited_by_its_title(self):
+        docs = self._fetch(self.BOOK)
+        self.assertEqual([d["locator"] for d in docs],
+                         ["Kapitel 1: Datenschutz", "Kapitel 2: Kennzeichnung"])
+        self.assertEqual({d["title"] for d in docs}, {"Leitfaden: KI in der Lehre"})
+        self.assertIn("Personenbezogene Daten", docs[0]["text"])
+        self.assertIn("gekennzeichnet", docs[1]["text"])
+        # One book, one reference, chapters told apart by locator: the same
+        # shape as the pages of a PDF.
+        self.assertEqual({d["activity_ref"] for d in docs},
+                         {"moodle:5:file:46:book:index.html"})
+
+    def test_an_html_file_in_a_plain_resource_is_still_left_alone(self):
+        """Only Moodle's own text activities are read this way."""
+        resource = {"id": 50, "name": "Export", "modname": "resource", "contents": [
+            {"type": "file", "filename": "index.html", "filesize": 10,
+             "fileurl": f"{self.BASE}/98/mod_page/content/index.html"}]}
+        self.assertEqual(self._fetch(resource), [])
+
+
 if __name__ == "__main__":
     unittest.main()

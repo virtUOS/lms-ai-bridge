@@ -17,6 +17,7 @@ Tokens are scoped to a service and revocable; passwords are neither.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -34,6 +35,7 @@ from bridge.extract import (  # noqa: E402
     ScannedPdfError,
     extract_pdf_pages_with_engine,
 )
+from bridge.providers.transcription import is_transcribable  # noqa: E402
 from bridge.scans import add_scan, is_image, short_pages  # noqa: E402
 from bridge.extract_office import (  # noqa: E402
     OfficeExtractionError,
@@ -45,6 +47,14 @@ BRIDGE_URL = os.environ.get("BRIDGE_URL", "http://127.0.0.1:8080")
 BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
 MOODLE_URL = os.environ.get("MOODLE_URL", "").rstrip("/")
 MOODLE_TOKEN = os.environ.get("MOODLE_TOKEN", "")
+
+# Recordings travel to the bridge base64-encoded inside a JSON body, as on
+# Stud.IP (see fetch_course_media there): above this size they are skipped.
+MEDIA_MAX_MB = 200
+
+# Moodle's own text activities. `core_course_get_contents` hands their text out
+# as `index.html` files: one for a page, one per chapter for a book.
+_TEXT_ACTIVITIES = ("page", "book")
 
 _TAG = re.compile(r"<[^>]+>")
 
@@ -126,7 +136,8 @@ def moodle_download(fileurl: str) -> bytes:
 
 
 def _file_documents(course_id: int, mod: dict, course_name: str = "",
-                    section_name: str = "", scans: list | None = None) -> list[dict]:
+                    section_name: str = "", scans: list | None = None,
+                    media: list | None = None) -> list[dict]:
     """Download a module's files and return one document per page or slide.
 
     Mirrors the Stud.IP adapter: locators are "S. 12" for a PDF page and
@@ -135,19 +146,33 @@ def _file_documents(course_id: int, mod: dict, course_name: str = "",
     good ones should not empty the index.
 
     With a `scans` list, scanned PDFs, the too-short pages of a normal one and
-    image files go there for the bridge to read (bridge/scans.py).
+    image files go there for the bridge to read (bridge/scans.py). With a
+    `media` list, audio and video go there for the bridge to transcribe.
     """
     docs: list[dict] = []
+    modname = mod.get("modname") or "resource"
     for content in mod.get("contents", []) or []:
         if content.get("type") != "file":
             continue
         name = content.get("filename", "")
         fileurl = content.get("fileurl")
-        image = scans is not None and is_image(name, content.get("mimetype", ""))
-        if not fileurl or not (_EXTRACTABLE.search(name) or image):
-            if fileurl:
-                print(f"  skipped {name}: no extractor for this format",
-                      file=sys.stderr)
+        mime = content.get("mimetype", "")
+        if not fileurl:
+            continue
+        activity_ref = f"moodle:{course_id}:file:{mod.get('id')}:{modname}:{name}"
+
+        if modname in _TEXT_ACTIVITIES and name.lower().endswith((".html", ".htm")):
+            docs.extend(_text_activity_documents(mod, content, activity_ref,
+                                                 course_name, section_name))
+            continue
+
+        if media is not None and is_transcribable(name, mime):
+            _add_recording(media, content, activity_ref, course_name, section_name)
+            continue
+
+        image = scans is not None and is_image(name, mime)
+        if not (_EXTRACTABLE.search(name) or image):
+            print(f"  skipped {name}: no extractor for this format", file=sys.stderr)
             continue
 
         try:
@@ -156,8 +181,6 @@ def _file_documents(course_id: int, mod: dict, course_name: str = "",
             print(f"  skipped {name}: {exc}", file=sys.stderr)
             continue
 
-        activity_ref = (f"moodle:{course_id}:file:{mod.get('id')}:"
-                        f"{mod.get('modname') or 'resource'}:{name}")
         where = {"title": name, "activity_ref": activity_ref,
                  "course_name": course_name, "folder": section_name}
         if image:
@@ -215,8 +238,56 @@ def _file_documents(course_id: int, mod: dict, course_name: str = "",
     return docs
 
 
-def fetch_course_documents(course_id: int,
-                           scans: list | None = None) -> tuple[str, list[dict]]:
+def _text_activity_documents(mod: dict, content: dict, activity_ref: str,
+                             course_name: str, section_name: str) -> list[dict]:
+    """A page's text, or one chapter of a book, as one document.
+
+    Titled with the activity's name, since every one of these files is called
+    `index.html`. A book chapter is cited by its title, which Moodle sends
+    along in `content`; chapters share the book's reference and are told apart
+    by that locator, as the pages of a PDF are.
+    """
+    title = strip_html(mod.get("name", "")) or "Seite"
+    try:
+        html = moodle_download(content["fileurl"]).decode("utf-8", errors="replace")
+    except (urllib.error.URLError, RuntimeError, OSError) as exc:
+        print(f"  skipped {title}: {exc}", file=sys.stderr)
+        return []
+    text = strip_html(html)
+    if len(text) < 15:
+        return []
+    locator = strip_html(content.get("content", "")) if mod.get("modname") == "book" else ""
+    return [{"activity_ref": activity_ref, "title": title, "locator": locator,
+             "text": text, "course_name": course_name, "folder": section_name}]
+
+
+def _add_recording(media: list, content: dict, activity_ref: str,
+                   course_name: str, section_name: str) -> None:
+    """Queue a recording for the bridge to transcribe, unless it is too large.
+
+    Moodle reports the size before the download, so an oversized file costs
+    no bandwidth at all.
+    """
+    name = content.get("filename", "")
+    size_mb = (content.get("filesize") or 0) / 1_000_000
+    if size_mb > MEDIA_MAX_MB:
+        print(f"  skipped {name}: {size_mb:.0f} MB exceeds the {MEDIA_MAX_MB} MB "
+              f"limit for inline upload", file=sys.stderr)
+        return
+    try:
+        blob = moodle_download(content["fileurl"])
+    except (urllib.error.URLError, RuntimeError, OSError) as exc:
+        print(f"  skipped {name}: {exc}", file=sys.stderr)
+        return
+    print(f"  {name}: {len(blob) / 1_000_000:.1f} MB queued for transcription",
+          file=sys.stderr)
+    media.append({"activity_ref": activity_ref, "title": name,
+                  "course_name": course_name, "folder": section_name,
+                  "content_base64": base64.b64encode(blob).decode("ascii")})
+
+
+def fetch_course_documents(course_id: int, scans: list | None = None,
+                           media: list | None = None) -> tuple[str, list[dict]]:
     """Return (course_name, documents) for a Moodle course.
 
     Uses `core_course_get_contents`, which returns sections and modules with
@@ -294,7 +365,7 @@ def fetch_course_documents(course_id: int,
             # recorded "[Datei: skript.pdf]" and stopped, so a course whose
             # substance sits in attachments indexed as a list of filenames.
             docs.extend(_file_documents(course_id, mod, course_title, sec_name,
-                                        scans=scans))
+                                        scans=scans, media=media))
 
     # Stamped here rather than at each call site so a document type added later
     # cannot silently lose it.
@@ -320,14 +391,18 @@ def bridge_post(path: str, payload: dict) -> dict:
 
 
 def index_course(course_id: int) -> dict:
-    # Scans only when the bridge can read them: no upload it cannot use.
+    # Scans and recordings only when the bridge can read or transcribe them:
+    # no upload it cannot use.
     scans: list[dict] | None = [] if _bridge_offers("image_text") else None
-    course_ref, docs = fetch_course_documents(course_id, scans=scans)
-    if not docs and not scans:
+    media: list[dict] | None = [] if _bridge_offers("transcription") else None
+    course_ref, docs = fetch_course_documents(course_id, scans=scans, media=media)
+    if not docs and not scans and not media:
         raise RuntimeError(f"no indexable text found in Moodle course {course_id}")
     payload = {"course_ref": course_ref, "documents": docs, "replace": True}
     if scans:
         payload["scans"] = scans
+    if media:
+        payload["media"] = media
     return bridge_post("/v1/index", payload)
 
 def _bridge_offers(capability: str) -> bool:

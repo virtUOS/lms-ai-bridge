@@ -13,6 +13,9 @@ new adapter.
 | `.xlsx`, `.ods` | one per sheet | sheet name |
 | `.docx`, `.odt` | whole document | none |
 | Stud.IP Courseware | one per chapter | chapter title |
+| Moodle page | whole page | none |
+| Moodle book | one per chapter | chapter title |
+| Audio and video (all three LMS) | one per stretch of speech, transcribed in the background | `12:34` |
 
 Word and ODF text get no locator on purpose: those formats have no page
 boundaries until they render, and inventing one would produce a citation that
@@ -119,6 +122,18 @@ whether it received a document rather than assuming.
 `core_course_get_contents` does **not** return the course-level summary. The
 adapter fetches it with a separate `core_course_get_courses` call; without it,
 the one text field a lecturer reliably fills in produces no document at all.
+
+**Pages and books arrive as `index.html` files** in the same reply, fetched
+through the same route (checked against Moodle 5.1 on 2026-12-15): a page has
+one, with size 0 and no mimetype; a book has a `structure` entry and one
+`index.html` per chapter, whose `content` field carries the chapter title. The
+adapter reads only these two activity types this way, titles the documents with
+the activity's name, and cites a book chapter by its title.
+
+**Recordings** — audio and video files in any module — go to the bridge for
+transcription when it offers it, as on Stud.IP. Moodle reports each file's size
+before the download, so one over the inline-upload limit (200 MB) is skipped
+without being fetched.
 
 ## Stud.IP Courseware is often the whole course
 

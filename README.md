@@ -88,8 +88,11 @@ Verified against a production Stud.IP instance:
 - **Courseware** — per chapter, with the chapter title as the locator. On some
   courses this is *all* the content: of six courses surveyed, four had
   Courseware and three of those had no files at all
-- **Audio** — transcribed in the background so indexing never blocks; timestamps
-  as locators, speaker labels where the ASR server provides them
+- **Audio and video** — transcribed in the background so indexing never
+  blocks; timestamps as locators, speaker labels where the ASR server provides
+  them. All three adapters send recordings; files over 200 MB are skipped,
+  because they travel inline in the JSON request
+- **Moodle pages and books** — a page as one document, a book one per chapter
 - **Governance metadata** — licence and download permission per file
 
 Adapters: **Stud.IP** and **Moodle** both work against courses with content,
