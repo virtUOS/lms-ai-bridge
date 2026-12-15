@@ -1,5 +1,5 @@
-"""MCP Apps view: off by default (so HAWKI sees nothing new), with
-BRIDGE_MCP_APPS the view is wired up, and its two filters work."""
+"""MCP Apps view: off by default (so hosts that never asked see nothing new),
+with BRIDGE_MCP_APPS the view is wired up, and its two filters work."""
 
 import os
 import sys

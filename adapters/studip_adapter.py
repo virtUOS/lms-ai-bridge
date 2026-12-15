@@ -4,10 +4,10 @@ Pulls the content of a Stud.IP Veranstaltung via the JSON-API (expanded in
 Stud.IP 6) and pushes it to the bridge for indexing.
 
 **This is where the bridge earns its place.** Stud.IP has no core AI layer at
-all — the research pass found zero AI plugins in its marketplace — so there is
-nothing here to duplicate and no existing engine to defer to. Whatever course
-grounding Stud.IP gets, someone has to build; this adapter is the smallest
-version of that, resting on a contract shared with the other platforms.
+all, so there is nothing here to duplicate and no existing engine to defer to.
+Whatever course grounding Stud.IP gets, someone has to build; this adapter is
+the smallest version of that, resting on a contract shared with the other
+platforms.
 
 Auth is an OAuth token or HTTP Basic against the JSON-API, depending on how the
 instance is configured. Both are supported below.
@@ -108,10 +108,10 @@ def studip_download(file_ref_id: str) -> bytes:
        Basic auth: it returns HTTP 200 carrying the login page. True, but
        irrelevant — it is not the API's download route, and chasing it produced
        a confident write-up of a limitation that does not exist.
-    3. The two PDFs on the studip-test HPC course are separately broken (stored
-       blobs gone; they fail in a logged-in browser too), which made every early
-       failure look like the same problem. A healthy production file was what
-       finally separated the causes.
+    3. Two PDFs on a test course were separately broken (stored blobs gone;
+       they fail in a logged-in browser too), which made every early failure
+       look like the same problem. A healthy file was what finally separated
+       the causes.
 
     The documentation said so all along:
     https://luniki.github.io/docs-studip-plugin-jsonapi/ — "Mit dieser Route
@@ -496,7 +496,7 @@ def fetch_course_documents(course_id: str,
 
     # Stamp the course name on everything rather than at each of the five call
     # sites above: a document type added later would otherwise silently lose it,
-    # and HAWKI asked for the course to be on *every* citation.
+    # and the course belongs on *every* citation.
     for doc in docs:
         doc.setdefault("course_name", title)
 
@@ -504,12 +504,11 @@ def fetch_course_documents(course_id: str,
 
 
 def fetch_course_ai_rules(course_id: str) -> list[dict]:
-    """Read the KI-Toolbox rules for a course, if any.
+    """Read a course's AI rules from the KI-Toolbox plugin, where it is installed.
 
-    The KI-Toolbox exposes per-course AI rules over the JSON-API. This research
-    found that mechanism to be the only academic-integrity disclosure feature on
-    any of the three platforms — and being machine-readable, it can be *honoured*
-    by a tool rather than merely displayed to a student.
+    The plugin publishes per-course AI rules over the JSON-API. Being
+    machine-readable, they can be *honoured* by a tool rather than merely
+    displayed to a student.
 
     Returns [] when the course has no rules configured (HTTP 404) or when the
     account may not read them (HTTP 403). Both are normal.

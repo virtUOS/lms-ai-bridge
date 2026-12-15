@@ -63,8 +63,8 @@ offer only what a deployment can actually do.
 ## Try it
 
     ./demo.sh          # offline: fixtures, no credentials, no network
-    ./demo-ui.sh       # browser page against a live Stud.IP course (prompts for a password)
-    ./demo-studip.sh   # against a live Stud.IP course (needs STUDIP_URL + credentials)
+    ./demo-ui.sh <course_id>       # browser page against a live Stud.IP course (needs STUDIP_URL; prompts for a password)
+    ./demo-studip.sh <course_id>   # against a live Stud.IP course (needs STUDIP_URL + credentials)
     ./demo-moodle.sh   # against a live Moodle course (needs MOODLE_URL + MOODLE_TOKEN)
     ./demo-ilias.sh    # against a live ILIAS course (needs ILIAS_URL, ILIAS_CLIENT, ILIAS_USER, ILIAS_PASSWORD)
     python3 -m bridge.mcp_server   # the same contract as an MCP server, for Claude Code/Desktop and other hosts
@@ -224,7 +224,7 @@ individuals and for other AI applications.
 
 ## Seeing it work
 
-    ./demo-ui.sh [course_id]
+    STUDIP_URL=https://studip.example.org ./demo-ui.sh <course_id>
 
 Indexes a course and opens a one-page demo surface showing what a terminal
 cannot: citations as links back into Stud.IP, the capability handshake as a

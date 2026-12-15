@@ -2,7 +2,7 @@
 
 **The bridge does not transcribe. It asks something that does.** Audio and video
 need inference, not parsing, and an institution running teaching platforms very
-likely already has that capability — Osnabrück runs WhisperX; a Stud.IP instance
+likely already has that capability — a WhisperX server, say; a Stud.IP instance
 connected to Opencast may hold transcripts *already made*, in which case the
 right move is a fetch, not a GPU. Building transcription into the bridge would
 duplicate infrastructure that exists and exclude institutions whose setup differs.
@@ -12,11 +12,10 @@ against the endpoint an institution already runs, and nothing at all where no
 provider is configured. `/v1/capabilities` reports which is live.
 
 WhisperX speaks `POST /v1/audio/transcriptions` — the same OpenAI-compatible
-shape as chat and embeddings, so it needs no new configuration pattern. The
-`transcription-whisper` project at Osnabrück calls it exactly this way, and its
-operational limits are worth copying rather than rediscovering: cap concurrency
-(it defaults to 3), and scale the timeout to the audio's length rather than
-using one fixed number.
+shape as chat and embeddings, so it needs no new configuration pattern. Two
+operational limits are worth copying from existing clients rather than
+rediscovering: cap concurrency, and scale the timeout to the audio's length
+rather than using one fixed number.
 
 **On making people wait.** Transcription takes minutes; indexing a course takes
 seconds. Blocking one on the other would mean a course with five recordings is
@@ -79,7 +78,7 @@ class TranscriptionProvider:
 
 
 class WhisperXTranscription(TranscriptionProvider):
-    """MurmurAI / WhisperX, the transcription API Osnabrück already operates.
+    """MurmurAI / WhisperX: the job-based transcription API.
 
     **Job-based, not a long POST.** `POST /v1/transcript` returns an id
     immediately; `GET /v1/transcript/{id}` reports `status` and `progress` until
@@ -98,7 +97,7 @@ class WhisperXTranscription(TranscriptionProvider):
 
     **Diarization needs a HuggingFace token, and it is not the bridge's.** The
     speaker models are gated on HuggingFace, so the ASR server holds the token
-    (`MURMURAI_HF_TOKEN`, set at deploy time — see `whisperx-api-setup`). A
+    (`MURMURAI_HF_TOKEN`, set at deploy time). A
     client asks for `speaker_labels` and either gets them or does not. That
     division is deliberate: an API client should never carry a credential for a
     third-party service its server already holds, and asking each LMS adapter
@@ -127,14 +126,12 @@ class WhisperXTranscription(TranscriptionProvider):
     ) -> None:
         self.base_url = (base_url or os.environ.get("ASR_URL", "")).rstrip("/")
         self.api_key = api_key or os.environ.get("ASR_API_KEY", "")
-        # Empty means "whatever the server is configured for" — Osnabrück's
-        # deployment defaults to large-v3-turbo. Naming a model here overrides
-        # that per request, which the deployment explicitly supports (its
-        # `feat/per-request-model-selection` patch exists for this).
+        # Empty means "whatever the server is configured for". Naming a model
+        # here overrides that per request, where the server supports it.
         self.model = model or os.environ.get("ASR_MODEL", "")
         # "auto" by default: whether a given recording is German is not
-        # something the bridge can know. Osnabrück runs courses in English too,
-        # and an institution elsewhere may run none in German at all — so
+        # something the bridge can know. Courses run in English too, and an
+        # institution may run none in German at all — so
         # Whisper's own detection beats a guess from here. Setting a language
         # explicitly is still worth it where a course really is single-language:
         # detection can go wrong on a noisy opening or a bilingual greeting.
@@ -275,7 +272,7 @@ class OpenAICompatibleTranscription(TranscriptionProvider):
     speak it, so it is the common denominator — the same reasoning that makes
     the chat and embedding providers OpenAI-compatible rather than tied to a
     gateway. `WhisperXTranscription` below is the *specialisation*, for the
-    richer job-based API Osnabrück happens to run.
+    richer job-based API some servers offer.
 
     It blocks for the length of the request, because that is all this API
     offers: there is no job id to poll. That is fine here only because the
@@ -367,8 +364,7 @@ class OpenAICompatibleTranscription(TranscriptionProvider):
 class WhisperXApiTranscription(OpenAICompatibleTranscription):
     """whisperx-api-server: the OpenAI route with WhisperX's extras.
 
-    Osnabrück replaced MurmurAI with this server on 2026-10-28
-    (whisperx-api-setup). It keeps `POST /v1/audio/transcriptions` but adds
+    It keeps `POST /v1/audio/transcriptions` but adds
     `align`, `diarize` and speaker limits as form fields, so the bridge gets
     speaker labels back over the common route. With `align`, the segments
     arrive nested (`{"segments": {"segments": [...]}}`), in seconds, each with
@@ -429,7 +425,7 @@ class WhisperXApiTranscription(OpenAICompatibleTranscription):
 class TranscriptionAppProvider(TranscriptionProvider):
     """The institution's transcription *application*, not the raw ASR server.
 
-    Osnabrück runs `transcription-whisper` on top of the same engine: it adds an
+    Such an application runs on top of the same engine and adds an
     archive, presets, LLM-based refinement, translation and analysis. Where an
     institution has that, pointing at it rather than at the bare ASR server
     means reusing work already done — the same argument one level up.
@@ -517,7 +513,7 @@ def make_transcription() -> TranscriptionProvider | None:
 
     **The default assumes plain Whisper, not WhisperX.** Most institutions run
     something OpenAI-compatible — faster-whisper, whisper.cpp, vLLM, LocalAI, or
-    OpenAI itself — so that is what `auto` reaches for. Osnabrück's MurmurAI
+    OpenAI itself — so that is what `auto` reaches for. A MurmurAI
     server is a richer, job-based API, and `auto` detects it rather than
     guessing: it exposes `/v1/transcript`, which the OpenAI shape does not.
 

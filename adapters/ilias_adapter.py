@@ -5,10 +5,8 @@ pushes it to the bridge for indexing.
 
 ## Why SOAP, not REST
 
-The first version of this adapter (August 2026, never run) assumed the
-third-party `RESTPlugin`. On first contact with a real instance — ILIAS 10.11
-at Hochschule Osnabrück, 2026-09-22 — that assumption fell over: the plugin is
-not installed, and nothing in core answers on a REST path. What *is* there,
+ILIAS 10 has no REST API in core, and the third-party `RESTPlugin` has no
+release for it. What *is* there,
 enabled by default and needing no plugin, is the SOAP server at
 `/soap/server.php`, with a WSDL listing some 90 operations. The ones this
 adapter needs:
@@ -20,9 +18,8 @@ adapter needs:
     file's bytes, base64-encoded inline** — no separate download step
   - `logout(sid)`
 
-Verified end to end on 2026-09-22 against that instance with a read-only
-account: 37 documents from a seeded course, page-cited answers, the scanned
-PDF refused. Two things learned the hard way, kept here because they fail
+Verified end to end against a live ILIAS 10.11 with a read-only account. Two
+things learned the hard way, kept here because they fail
 silently: `getTreeChilds` must be called *without* `user_id` (0 means nobody
 and yields an empty tree), and `addFile` with inline content is broken on
 10.11 — this adapter only reads, so it is unaffected, but do not build a
@@ -33,8 +30,7 @@ seeding tool on it.
 SOAP takes a username and password — there is no token concept — so the
 account used here should be a dedicated, least-privilege one with `read` on
 the courses to index and nothing else. `ILIAS_CLIENT` is the installation's
-client id (shown under Administration → Server Info; `hsos` on the test
-instance).
+client id (shown under Administration → Server Info).
 
 ## What this does not do
 

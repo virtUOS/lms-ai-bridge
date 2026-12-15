@@ -171,7 +171,7 @@ class TestEchoChat(unittest.TestCase):
 class TestSourcePath(unittest.TestCase):
     """Where a document came from, so an answer can name it.
 
-    HAWKI asked for this (2026-09-03): an answer should be able to say *this
+    An answer should be able to say *this
     document, in this folder, in this course* rather than only naming a file.
     On Stud.IP the folder is about to carry a second meaning as well — the
     maintainer is building a folder type that marks material as released for

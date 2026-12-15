@@ -2,12 +2,12 @@
 
 Two kinds of caller, told apart by the bearer token alone:
 
-- **The service caller** holds the static `BRIDGE_TOKEN`: HAWKI's one API key
-  per MCP server, the demos, an operator's scripts. Full access, exactly as
+- **The service caller** holds the static `BRIDGE_TOKEN`: a server-side
+  host's API key, the demos, an operator's scripts. Full access, exactly as
   before per-user tokens existed. The stdio MCP server is the service caller
   too — it runs as the person who started it.
 - **A user caller** presents their own OIDC access token. LibreChat forwards
-  the logged-in user's Keycloak token as `Bearer
+  the logged-in user's OIDC token as `Bearer
   {{LIBRECHAT_OPENID_ACCESS_TOKEN}}`; another host that exchanges its user's
   login token would send the same kind of token from its own realm. The bridge asks
   the issuing identity provider whether the token is genuine, and learns the
@@ -19,8 +19,8 @@ Two kinds of caller, told apart by the bearer token alone:
 Asking the provider rather than checking the JWT signature locally, because
 the standard library cannot verify RS256 and this component depends on nothing
 else. It costs one round trip to the identity provider per request, and buys
-revocation for free: a user who logs out of Keycloak is refused on their next
-call, not when a cached key or token expires.
+revocation for free: a user who logs out at the provider is refused on their
+next call, not when a cached key or token expires.
 
 The token's own `iss` is read *unverified*, only to pick which configured
 provider to ask. A token naming an issuer that is not configured is refused

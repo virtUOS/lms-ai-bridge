@@ -8,7 +8,7 @@ from __future__ import annotations
 import base64, getpass, json, os, re, sys, urllib.error, urllib.request
 from html import unescape
 
-BASE = os.environ.get("STUDIP_URL", "https://studip-test.uni-osnabrueck.de").rstrip("/")
+BASE = os.environ.get("STUDIP_URL", "").rstrip("/")
 _TAG = re.compile(r"<[^>]+>")
 
 def strip_html(h): return re.sub(r"\s+", " ", unescape(_TAG.sub(" ", h or ""))).strip()
@@ -23,6 +23,8 @@ def api(path, auth):
         return {"_error": e.code, "_body": e.read().decode("utf-8", "replace")[:160]}
 
 def main():
+    if not BASE:
+        sys.exit("set STUDIP_URL, e.g. https://studip.example.org")
     cid = sys.argv[1] if len(sys.argv) > 1 else input("course id: ").strip()
     user = os.environ.get("STUDIP_USER") or input("Stud.IP username: ").strip()
     pw = os.environ.get("STUDIP_PASSWORD") or getpass.getpass("Stud.IP password: ")

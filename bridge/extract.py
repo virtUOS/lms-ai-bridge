@@ -6,7 +6,7 @@ course-grounded RAG for Moodle with their own extraction — ByCS/ISB's
 module should not run: point the bridge's retrieval provider at the real engine
 and this code becomes dead weight by design.
 
-It exists for two reasons the research supports:
+It exists for two reasons:
 
 1. **Neither engine has shipped.** `local_ai_content` was a proof of concept as
    of 2026-08-18 and OSKI's backend is unpublished. A contract whose grounded

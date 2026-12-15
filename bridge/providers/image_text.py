@@ -2,8 +2,8 @@
 
 **The bridge does not do OCR. It asks a model that can.** The same seam as
 transcription: an institution very likely already runs something that reads
-images — Osnabrück runs a dedicated OCR model (LightOnOCR) and several chat
-models that take images — and which one fits is the deployment's call:
+images — a dedicated OCR model such as LightOnOCR, or chat models that take
+images — and which one fits is the deployment's call:
 
 - an **OCR model** is trained to transcribe literally, and is cheap to run;
 - a **general vision model** may read hard pages better, but tends to smooth
@@ -80,8 +80,8 @@ class ImageTextProvider:
         return {
             "model": self.model,
             "messages": [{"role": "user", "content": content}],
-            # 0.2 is what the in-house OCR adapter sends LightOnOCR; a general
-            # model transcribing should not be creative at all.
+            # An OCR model gets 0.2; a general model transcribing should not be
+            # creative at all.
             "temperature": 0.2 if self.mode == "ocr" else 0,
             "max_tokens": self.max_tokens,
         }

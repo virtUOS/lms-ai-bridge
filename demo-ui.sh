@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Index a Stud.IP course, then open the demo page against it.
 #
-#   ./demo-ui.sh [course_id]
+#   STUDIP_URL=https://studip.example.org ./demo-ui.sh <course_id>
 #
 # The page is scaffolding, not a product: the real front end is the LMS's. It
 # exists so a human can watch the contract work — see bridge/demo_page.py.
@@ -10,10 +10,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-COURSE="${1:-ad2ae056204adf6188ec3b8de140a9c5}"     # virtUOS-Weiterbildung
-export STUDIP_URL="${STUDIP_URL:-https://studip.uni-osnabrueck.de}"
-
 [ -f .env ] && set -a && . ./.env && set +a
+
+COURSE="${1:?usage: STUDIP_URL=https://studip.example.org ./demo-ui.sh <course_id>}"
+: "${STUDIP_URL:?set STUDIP_URL (e.g. https://studip.example.org)}"
+export STUDIP_URL
 
 PORT="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
 STORE="$(mktemp -t bridge-ui-XXXXXX).json"

@@ -29,8 +29,7 @@ provide.
   Before the relevance floor existed, that question appeared to work — it
   matched noise and the model wrote a plausible summary over whatever came
   back. That is worse than an honest refusal, and the fix is embeddings, where
-  "Worum geht es" is semantically near a description. `bge-m3` is already
-  available on the Osnabrück gateway.
+  "Worum geht es" is semantically near a description.
 
 The floor and the compound splitting below are the fallback earning its keep on
 German text. They are not a substitute for a real retrieval engine.
@@ -51,7 +50,7 @@ from ..documents import doc_id, group_documents
 _WORD = re.compile(r"\w+", re.UNICODE)
 
 # Keep a hit only if it scores at least this fraction of the best hit for the
-# same query. Tuned on the virtUOS-Weiterbildung course: 0.25 keeps genuinely
+# same query. Tuned on a real German course: 0.25 keeps genuinely
 # related passages while dropping the single-shared-word matches that made
 # refusals look like failures.
 _RELATIVE_FLOOR = 0.25
@@ -103,9 +102,8 @@ _STOP = {
 # dependency — it splits on the linking forms German actually uses and keeps
 # fragments of four characters or more.
 #
-# A real deployment should use embeddings instead (`bge-m3` is already on the
-# Osnabrück gateway). This is the fallback earning its keep on German text, not
-# an attempt at proper morphology.
+# A real deployment should use embeddings instead. This is the fallback earning
+# its keep on German text, not an attempt at proper morphology.
 _COMPOUND_PARTS = re.compile(
     r"(befragung|erfahrung|kompetenz|veranstaltung|bewertung|prüfung|klausur"
     r"|ergebnis|unterricht|lehrende[nr]?|studier|schulung|beratung|verwaltung"

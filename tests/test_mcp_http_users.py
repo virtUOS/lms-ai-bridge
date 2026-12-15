@@ -1,8 +1,9 @@
 """Per-user tokens over HTTP, beside the static bridge token.
 
-The shape LibreChat v0.8.8 speaks: `Authorization: Bearer <the user's Keycloak
+The shape LibreChat v0.8.8 speaks: `Authorization: Bearer <the user's OIDC
 access token>` on every request to `/mcp`, with one forced token refresh and
-retry when the server answers 401. The static token keeps working for HAWKI.
+retry when the server answers 401. The static token keeps working for
+server-side hosts.
 """
 
 import contextlib

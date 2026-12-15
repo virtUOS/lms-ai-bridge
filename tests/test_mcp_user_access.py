@@ -60,7 +60,7 @@ class TestUserAccess(unittest.TestCase):
         _, body = tool(FakeRetrieval(), "list_indexed_courses", {},
                        user=USER, may_see=CoursePolicy("all"))
         self.assertEqual([c["course_name"] for c in body["courses"]],
-                         ["LernKI Testkurs", "Generative KI"])
+                         ["Testkurs Statistik", "Generative KI"])
 
     def test_the_listing_and_search_follow_the_policy_per_course(self):
         only_moodle = lambda user, course_ref: course_ref == "moodle:5"  # noqa: E731

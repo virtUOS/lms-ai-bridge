@@ -72,7 +72,7 @@ approaches weighed are in `docs/superpowers/specs/2026-11-20-image-text-design.m
   `IMAGE_TEXT_MAX_PAGES` per request, reported as `image_text_skipped`.
 - **How a page is read.** Rendered with `pdftoppm -scale-to 2048`, sent as one
   `image_url` to `/chat/completions`. In `ocr` mode the image goes alone at
-  temperature 0.2, as the in-house OCR adapter sends LightOnOCR; in `vision`
+  temperature 0.2; in `vision`
   mode with an instruction to transcribe literally, at temperature 0.
 - **Where the text goes.** Same `activity_ref` and title as the file, locator
   `S. N`, so a citation and its `#page=N` link work as for any PDF page.
@@ -81,14 +81,12 @@ approaches weighed are in `docs/superpowers/specs/2026-11-20-image-text-design.m
   (`image-text-cache.json` beside the index), so re-indexing a course reads
   nothing twice.
 
-**Verified 2026-11-20** against ILIAS course 86, whose `ocr_test.pdf` has no
-text layer: read by Gemma 4 31B on the production gateway, indexed as
-`ocr_test.pdf, S. 1`, and a question about its reference code was answered
-with that citation. A second indexing run took no model call. All five
-production vision models (Gemma 4 31B and E4B, Qwen3.5-122B, Qwen3.8-27B,
-Ornith-1.5-35B) read that page without an error in 12–22 s, and so did
-LightOnOCR in `ocr` mode (`lightonai/LightOnOCR-3-4B` on the same gateway,
-11.8 s). A clean scan does not tell them apart.
+**Verified 2026-11-20** against an ILIAS course whose `ocr_test.pdf` has no
+text layer: read by a vision model, indexed as `ocr_test.pdf, S. 1`, and a
+question about its reference code was answered with that citation. A second
+indexing run took no model call. Several vision models read that page without
+an error, and so did an OCR model (LightOnOCR) in `ocr` mode. A clean scan does
+not tell them apart.
 
 ## Stud.IP: fetching files
 

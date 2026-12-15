@@ -39,8 +39,8 @@ IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".tif", ".tiff", ".b
 TEXT_FLOOR = 15
 
 # Inline base64 is the prototype's upload shape (see fetch_course_media in the
-# Stud.IP adapter). 100 MB is the in-house OCR service's own file limit; a
-# single image beyond 20 MB is a photo no model needs at that size.
+# Stud.IP adapter), so a PDF is capped at 100 MB; a single image beyond 20 MB
+# is a photo no model needs at that size.
 MAX_PDF_BYTES = 100 * 1024 * 1024
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 

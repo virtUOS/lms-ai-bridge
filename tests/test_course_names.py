@@ -42,10 +42,10 @@ class TestCourseNames(unittest.TestCase):
             store = Path(tmp) / "index.json"
             store.write_text(json.dumps({"ilias:86": [
                 {"activity_ref": "ilias:86:file:87:a.pdf", "title": "a.pdf", "locator": "S. 1",
-                 "course_name": "LernKI Testkurs", "folder": "", "licence": "",
+                 "course_name": "Testkurs Statistik", "folder": "", "licence": "",
                  "text": "Tokenisierung.", "vector": [0.1, 0.2]}]}), encoding="utf-8")
             provider = EmbeddingRetrieval(store, base_url="http://127.0.0.1:9", api_key="x", model="m")
-            self.assertEqual(provider.course_names(), {"ilias:86": "LernKI Testkurs"})
+            self.assertEqual(provider.course_names(), {"ilias:86": "Testkurs Statistik"})
 
 
 if __name__ == "__main__":

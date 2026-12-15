@@ -66,8 +66,8 @@ def file_xml(name, blob):
 class TestSoapReplies(unittest.TestCase):
     def test_result_element_is_read_by_position_not_name(self):
         self.assertEqual(
-            ilias_adapter.parse_soap_result("login", envelope("login", "sid", "abc::hsos")),
-            "abc::hsos",
+            ilias_adapter.parse_soap_result("login", envelope("login", "sid", "abc::demo")),
+            "abc::demo",
         )
         self.assertEqual(
             ilias_adapter.parse_soap_result("logout", envelope("logout", "success", "true")),

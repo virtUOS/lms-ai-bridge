@@ -18,9 +18,7 @@ import os
 import urllib.error
 import urllib.request
 
-BASE = os.environ.get(
-    "STUDIP_URL", "https://studip-test.uni-osnabrueck.de"
-).rstrip("/")
+BASE = os.environ.get("STUDIP_URL", "").rstrip("/")
 
 
 def api(path: str, auth: str) -> dict:
@@ -36,6 +34,9 @@ def api(path: str, auth: str) -> dict:
 
 
 def main() -> int:
+    if not BASE:
+        print("set STUDIP_URL, e.g. https://studip.example.org")
+        return 2
     user = os.environ.get("STUDIP_USER") or input("Stud.IP username: ").strip()
     pw = os.environ.get("STUDIP_PASSWORD") or getpass.getpass("Stud.IP password: ")
     auth = "Basic " + base64.b64encode(f"{user}:{pw}".encode()).decode()

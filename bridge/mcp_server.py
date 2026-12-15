@@ -20,12 +20,6 @@ there is no service account and nothing to re-derive. The host's model writes
 the answer from the cited passages; `search_course` deliberately returns no
 answer text, because generating one here would make this a fourth RAG engine.
 
-**This is not how course data reaches HAWKI.** HAWKI indexes, retrieves,
-generates and authorises through its own store and an admin-level LMS
-connection (settled 2026-08-26, see HAWKI.md). Pointing HAWKI at this server
-with admin credentials would bypass that store and put per-student
-authorisation back on us — the one configuration to avoid.
-
 ## Implementation notes
 
 Standard library only, like the rest of the prototype. The stdio transport is
@@ -98,7 +92,7 @@ LOW_CONFIDENCE = float(os.environ.get("MCP_LOW_CONFIDENCE", "0.5"))
 
 # MCP Apps: an interactive view for list_indexed_courses and search_course.
 # Off unless BRIDGE_MCP_APPS is set, so hosts that never asked for interactive
-# views (HAWKI) see exactly what they saw.
+# views see exactly what they saw.
 VIEW_URI = "ui://lms-ai-bridge/course-view.html"
 VIEW_MIME = "text/html;profile=mcp-app"
 VIEW_TOOLS = ("list_indexed_courses", "search_course")

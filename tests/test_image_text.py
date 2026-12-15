@@ -76,7 +76,7 @@ def _provider(mode: str) -> ImageTextProvider:
 
 class TestRequestShape(unittest.TestCase):
     def test_ocr_mode_sends_the_image_alone(self):
-        # What the in-house OCR adapter sends LightOnOCR: one image_url, no text.
+        # What an OCR model gets: one image_url, no text.
         body = _provider("ocr").payload(b"\x89PNG", "image/png")
         content = body["messages"][0]["content"]
         self.assertEqual([c["type"] for c in content], ["image_url"])

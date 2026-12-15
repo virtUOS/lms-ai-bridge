@@ -33,7 +33,7 @@ FIXTURES = {
             "structural-element": {"data": {"id": "273923"}}}}]},
     "/courseware-structural-elements/273923": {
         "data": {"id": "273923", "attributes": {
-            "title": "Bild- und videogenerative KI - Expedition KI",
+            "title": "Einführung in die Statistik",
             "payload": {"description": "Wie funktionieren bild- und "
                                        "videogenerative KI-Tools und wofür sind "
                                        "sie im Studium konkret nützlich?",

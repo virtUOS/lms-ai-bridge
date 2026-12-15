@@ -1,7 +1,7 @@
 """Who is calling: the static bridge token, or a user's own OIDC access token.
 
-The static token is how HAWKI and the demos authenticate today and must keep
-full access. A user's token — forwarded by LibreChat as
+The static token is how server-side hosts and the demos authenticate and must
+keep full access. A user's token — forwarded by LibreChat as
 `Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}` — is checked by asking the identity
 provider (token introspection), against a stand-in for Keycloak running on a
 real port.
@@ -45,9 +45,9 @@ class TestUserinfoMode(unittest.TestCase):
 
     def test_a_genuine_token_from_an_allowed_client_is_accepted_without_the_bridge_audience(self):
         before = len(self.idp.introspected)
-        token = self.idp.access_token(aud=["account"], preferred_username="rgarita")
+        token = self.idp.access_token(aud=["account"], preferred_username="jdoe")
         caller = self.check(token)
-        self.assertEqual((caller.kind, caller.username, caller.client), ("user", "rgarita", CHAT_CLIENT))
+        self.assertEqual((caller.kind, caller.username, caller.client), ("user", "jdoe", CHAT_CLIENT))
         self.assertIn(token, self.idp.userinfo_asked)
         self.assertEqual(len(self.idp.introspected), before)
 
@@ -91,9 +91,9 @@ class TestUserTokens(unittest.TestCase):
         return authenticate(f"Bearer {token}", "", [self.issuer])
 
     def test_an_active_token_for_the_bridge_identifies_the_user(self):
-        caller = self.check(self.idp.access_token(preferred_username="rgarita"))
+        caller = self.check(self.idp.access_token(preferred_username="jdoe"))
         self.assertEqual(caller.kind, "user")
-        self.assertEqual(caller.username, "rgarita")
+        self.assertEqual(caller.username, "jdoe")
         self.assertEqual(caller.issuer, self.idp.issuer)
         self.assertEqual(caller.client, "chat-app")
 

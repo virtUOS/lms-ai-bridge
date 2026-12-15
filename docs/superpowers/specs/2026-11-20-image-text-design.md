@@ -1,7 +1,6 @@
 # Reading text from scans and images — design
 
-- **Written:** 2026-11-20 · **Status:** approach chosen by the bridge's maintainer
-  ("use your own calls"), built on branch `feat/image-text`
+- **Written:** 2026-11-20 · **Status:** built
 - **Context:** the bridge reads text layers only. Course material without one is
   invisible to the assistant today.
 
@@ -10,7 +9,7 @@
 Three kinds of course material are lost today:
 
 - **Scanned PDFs** raise "needs OCR, which this module does not do" and are
-  skipped. The ILIAS test course 86 has one.
+  skipped.
 - **Pages without a text layer inside an otherwise normal PDF**, such as a
   screenshot slide, are dropped as too short, and nobody is told. The skip only
   speaks up when *every* page is empty.
@@ -49,19 +48,18 @@ Three kinds of course material are lost today:
 
 ## Approaches considered
 
-1. **The OCR service's own `/v1/ocr`** (Mistral's OCR API shape): whole PDF in,
+1. **An OCR service's own `/v1/ocr`** (Mistral's OCR API shape): whole PDF in,
    Markdown per page out, text pages and scanned pages separated by the service.
    Least bridge code, but a second API shape beside the OpenAI-compatible ones,
    and it cannot use a vision model.
-2. **OpenAI-compatible chat with one image per page — chosen.** The in-house OCR
-   adapter talks to LightOnOCR exactly this way (`ocr_client.py`: one
-   `image_url`, no prompt, temperature 0.2), and every production vision model
-   answers the same call. One code path; the model name and the mode decide.
+2. **OpenAI-compatible chat with one image per page — chosen.** An OCR model
+   such as LightOnOCR is called this way (one `image_url`, no prompt,
+   temperature 0.2), and a vision model answers the same call. One code path;
+   the model name and the mode decide.
    The bridge renders pages with `pdftoppm`, which `poppler-utils` in the
    container already provides.
-3. **Read synchronously inside the adapters.** Simplest wiring, but about 15 s
-   per page on the production models (measured 2026-11-20) would block indexing
-   for minutes. Rejected.
+3. **Read synchronously inside the adapters.** Simplest wiring, but at several
+   seconds per page it would block indexing for minutes. Rejected.
 
 ## Settings
 
@@ -72,7 +70,7 @@ Three kinds of course material are lost today:
 | `IMAGE_TEXT_BASE_URL`, `IMAGE_TEXT_API_KEY` | `OPENAI_BASE_URL`, `OPENAI_API_KEY` | For an OCR service that is not behind the gateway |
 | `IMAGE_TEXT_MAX_PAGES` | 200 | Pages queued per `/v1/index` request; the rest is reported, not read |
 | `IMAGE_TEXT_MAX_CONCURRENT` | 2 | Parallel model calls; a shared GPU is not ours to saturate |
-| `IMAGE_TEXT_LONGEST_EDGE` | 2048 | Rendered page size in pixels, as the in-house OCR adapter uses |
+| `IMAGE_TEXT_LONGEST_EDGE` | 2048 | Rendered page size in pixels (longest edge) |
 | `IMAGE_TEXT_CACHE` | beside the index store | JSON file of results, keyed by file hash, page, model and mode |
 
 ## How it flows
@@ -94,8 +92,7 @@ Three kinds of course material are lost today:
 
 Modes:
 
-- `ocr`: one `image_url`, no text, temperature 0.2, `max_tokens` 4096, as the
-  in-house OCR adapter sends.
+- `ocr`: one `image_url`, no text, temperature 0.2, `max_tokens` 4096.
 - `vision`: an instruction to transcribe the page exactly as Markdown (tables as
   tables), without summarising, translating or correcting, temperature 0.
   `<think>` blocks are stripped. A page with no text returns nothing.
@@ -107,28 +104,12 @@ layer *and* images. It needs a way to skip decoration, and its output must be
 stored as an automatically generated description, separate from the page text,
 so an answer never cites it as the lecturer's words.
 
-## Facts this rests on (2026-11-20)
-
-- Five production models on `litellm.uni-osnabrueck.de` (Gemma 4 31B, Gemma 4
-  E4B, Qwen3.5-122B, Qwen3.8-27B, Ornith-1.5-35B) transcribed a clean test page
-  without an error, in 14–16 s. Qwen3.5-9B-Base refuses images.
-- LibreChat reaches the OCR service directly at
-  `whisperx.virtuos.uni-osnabrueck.de`; LiteLLM also serves it, as
-  `lightonai/LightOnOCR-3-4B`. Personal Keyosk keys do not list it.
-- A clean page does not separate the models. Real scans do; ILIAS course 86 has
-  one.
-
 ## Verified after building (2026-11-20)
 
-- 321 tests pass (65 new), with `ResourceWarning` as an error.
-- A local bridge with `IMAGE_TEXT_MODEL=RedHatAI/gemma-4-31B-it-FP8-Dynamic`,
-  `IMAGE_TEXT_MODE=vision` indexed ILIAS course 86: `ocr_test.pdf` (no text
-  layer) was queued, read, and filed as `ocr_test.pdf, S. 1`. Asked for the
-  reference code and amount, the bridge answered "QWERTY-99 … 142.75 EUR [1]"
+- The test suite runs with `ResourceWarning` as an error.
+- A local bridge in `vision` mode indexed an ILIAS course whose `ocr_test.pdf`
+  has no text layer: the page was queued, read, and filed as
+  `ocr_test.pdf, S. 1`, and a question about its reference code was answered
   citing that page. Re-indexing finished the scan job without a model call.
-- On that page all five production vision models were word-for-word right in
-  12–22 s. Still not a test that separates them.
-- `ocr` mode against LightOnOCR also works through the gateway:
-  `lightonai/LightOnOCR-3-4B` is a LiteLLM model on `litellm.uni-osnabrueck.de`
-  (pointing at the OCR service on `whisperx.virtuos`), and a key that lists it
-  read the same page word for word in 11.8 s.
+- Several vision models, and an OCR model in `ocr` mode, read that page word
+  for word. A clean page does not tell them apart; real scans would.

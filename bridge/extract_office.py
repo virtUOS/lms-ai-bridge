@@ -4,8 +4,8 @@ A companion to `extract.py`, and the same kind of thing: a **fallback**, not a
 competitor to the engines ByCS and OSKI.nrw are building. See that module's
 docstring for the argument. What is worth repeating here is the part specific to
 these formats — **on a real course, the slides are the lecture.** Of the twelve
-files on the virtUOS-Weiterbildung course this was built against, three are
-presentations or spreadsheets; a PDF-only extractor sees none of them.
+files on the course this was built against, three are presentations or
+spreadsheets; a PDF-only extractor sees none of them.
 
 Both families are handled because both turn up in practice. A German university
 course contains LibreOffice files as readily as Microsoft ones — that course has

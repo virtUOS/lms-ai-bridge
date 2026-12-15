@@ -1,13 +1,10 @@
 # LMS AI Bridge — design
 
 - **Written:** 2026-08-20 · **Status:** design, before implementation
-- **Context:** LernKI is asked to build an AI component/interface for Moodle,
-  ILIAS and Stud.IP. Prototype promised in two weeks.
 
 ## The problem this solves, stated precisely
 
-The research established two things that together determine what LernKI should
-build:
+Two observations determine what is worth building:
 
 1. **Moodle is taken.** Two funded teams are already building course-grounded RAG
    for Moodle — ByCS/ISB's `local_ai_content` and OSKI.nrw's LMS-RAG — both on the
@@ -16,7 +13,7 @@ build:
    Every AI plugin on those platforms re-solves backends, credentials and
    governance for itself.
 
-So the gap LernKI is uniquely placed to fill is not *another RAG engine*. It is
+So the gap worth filling is not *another RAG engine*. It is
 **the layer between an LMS and whatever AI capability an institution runs** —
 defined once, implemented per platform, and deliberately shaped so that the
 existing Moodle work can sit behind it rather than compete with it.
@@ -44,7 +41,7 @@ A small **HTTP service** plus **thin per-LMS adapters**.
           ▼             ▼             ▼
    ┌───────────┐ ┌────────────┐ ┌──────────┐
    │ chat      │ │ retrieval  │ │  future  │           ← capability providers
-   │ (LiteLLM/ │ │ (pluggable:│ │          │              (pluggable)
+   │ (gateway/ │ │ (pluggable:│ │          │              (pluggable)
    │  any      │ │  built-in, │ │          │
    │  OpenAI-  │ │  ByCS,     │ │          │
    │  compat)  │ │  OSKI, …)  │ │          │
@@ -56,7 +53,7 @@ Two design rules do the real work:
 - **The bridge never talks to a model directly.** It speaks the project's standard
   contract — `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `MODEL` — so a gateway, a direct
   model server, GWDG, or an institution's existing AI layer all satisfy it
-  unchanged. See `prototypes/README.md`.
+  unchanged.
 - **Retrieval is a provider interface, not an implementation.** The prototype
   ships one simple built-in provider so the demo works end to end. But the
   interface is the deliverable: an institution running ByCS's `local_ai_content`
@@ -110,7 +107,7 @@ Deliberately small. Four endpoints, versioned, JSON over HTTP.
     {"title": "Vorlesung 3.pdf", "locator": "S. 12", "activity_ref": "…"}
   ],
   "usage": {"prompt_tokens": 812, "completion_tokens": 143},
-  "provider": {"chat": "litellm", "retrieval": "builtin"}
+  "provider": {"chat": "openai-compatible", "retrieval": "builtin"}
 }
 ```
 
@@ -124,18 +121,17 @@ field, so adapters need no special-casing.
 **Will:**
 
 - Run the bridge with a working chat path against a real OpenAI-compatible
-  endpoint (the LiteLLM gateway).
+  endpoint.
 - Ship a naive but real retrieval provider — chunk, embed, store, retrieve — so
   the grounded path demonstrates end to end with citations.
-- Include **Moodle and Stud.IP adapters** exercised against your test instances,
-  and an **ILIAS adapter written but marked untested** if no instance is
-  available. (An instance arrived 2026-09-22; the adapter now targets ILIAS's
-  core SOAP interface — see `adapters/ilias_adapter.py`.)
+- Include **Moodle and Stud.IP adapters** exercised against live instances, and
+  an **ILIAS adapter** over ILIAS's core SOAP interface (see
+  `adapters/ilias_adapter.py`).
 - Ship a `providers/` interface with two retrieval implementations: the built-in
   one, and a **stub showing how `local_ai_content` or OSKI would plug in** — the
   point being to show the seam, not to implement someone else's engine.
-- Be runnable by a colleague in one command, with fixtures, so the working group
-  can try it without institutional access.
+- Be runnable in one command, with fixtures, so anyone can try it without
+  institutional access.
 
 **Will not:**
 

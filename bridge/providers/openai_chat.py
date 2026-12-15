@@ -1,8 +1,8 @@
 """Chat provider for any OpenAI-compatible endpoint.
 
-Per `prototypes/README.md`, configuration comes from the environment and no
-host, vendor SDK or gateway is hardcoded. A LiteLLM gateway, a bare vLLM
-server, GWDG's academic cloud or OpenAI itself all satisfy the same contract.
+Configuration comes from the environment and no host, vendor SDK or gateway
+is hardcoded. A LiteLLM gateway, a bare vLLM server, GWDG's academic cloud or
+OpenAI itself all satisfy the same contract.
 
 Standard library only — no dependency to install before a colleague can run it.
 """
@@ -141,8 +141,8 @@ class OpenAICompatibleChat(ChatProvider):
             raise RuntimeError(f"unexpected response shape: {str(data)[:300]}") from e
 
         # Reasoning models put their chain of thought in `reasoning_content` and
-        # leave `content` null until they have finished thinking. Both models on
-        # the Osnabrück gateway do this — Qwen3.5 spent 209 of 218 completion
+        # leave `content` null until they have finished thinking. Qwen3.5, for
+        # one, spent 209 of 218 completion
         # tokens reasoning before answering "Hannover". So a null `content` with
         # finish_reason "length" is not a broken model, it is a token budget too
         # small to reach the answer, and saying so beats returning None.

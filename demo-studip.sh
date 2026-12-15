@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # End-to-end demo against a real Stud.IP course.
 #
-#   ./demo-studip.sh [course_id]
+#   STUDIP_URL=https://studip.example.org ./demo-studip.sh <course_id>
 #
 # Prompts for your Stud.IP password. Nothing is stored or logged.
-# Default course: High Performance Computing on studip-test.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-COURSE="${1:-e20f2c94735335abba3bea70a8ebc311}"
-export STUDIP_URL="${STUDIP_URL:-https://studip-test.uni-osnabrueck.de}"
+COURSE="${1:?usage: STUDIP_URL=https://studip.example.org ./demo-studip.sh <course_id>}"
+: "${STUDIP_URL:?set STUDIP_URL (e.g. https://studip.example.org)}"
+export STUDIP_URL
 PORT="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
 STORE="$(mktemp -t bridge-studip-XXXXXX).json"
 export BRIDGE_URL="http://127.0.0.1:${PORT}"

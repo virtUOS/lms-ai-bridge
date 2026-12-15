@@ -61,9 +61,9 @@ class Source:
     locator: str = ""          # "S. 12", "Abschnitt 3.1", "" if not applicable
     activity_ref: str = ""     # opaque ref back into the LMS, if known
     # Where the material sits, so an answer can say *this document, in this
-    # folder, in this course* rather than only naming a file. Requested by the
-    # HAWKI team, 2026-09-03. Both are display names for a human reading a
-    # citation — `activity_ref` remains the machine-readable handle.
+    # folder, in this course* rather than only naming a file. Both are display
+    # names for a human reading a citation — `activity_ref` remains the
+    # machine-readable handle.
     course_name: str = ""      # "Funktionale Programmierung"
     folder: str = ""           # "Skripte/Kapitel 3", "" at the course root
     # The licence the file arrived under, as the LMS reports it (Stud.IP:

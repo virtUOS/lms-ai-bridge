@@ -1,9 +1,9 @@
 """Extract text from Stud.IP Courseware.
 
-**Why this matters more than the file extractors.** On a survey of six real
-courses, four had Courseware and *three of those had no files at all* — the
-Mikromodule are Courseware end to end. Everything the bridge learned to read
-from PDFs, slides and spreadsheets retrieves exactly nothing on those courses.
+**Why this matters more than the file extractors.** Some courses are
+Courseware end to end, with no files at all. Everything the bridge learned to
+read from PDFs, slides and spreadsheets retrieves exactly nothing on those
+courses.
 Modern, self-contained Stud.IP course material lives here.
 
 The structure, established by probing a live module (2026-08-25):
@@ -29,7 +29,7 @@ locator field exists.
   assessment material, and putting a course's answers where a student can ask an
   assistant for them is a governance decision, not an implementation detail. The
   block's *title* is indexed, so the assistant knows a self-test exists on that
-  chapter; the content is left alone. Stud.IP's own KI-Toolbox rules
+  chapter; the content is left alone. A course's AI rules
   are where such a policy would be expressed.
 - **Images.** Embedded as `sendfile.php` URLs, which need a web session the
   JSON-API credentials do not provide (see `studip_download`). A vision model

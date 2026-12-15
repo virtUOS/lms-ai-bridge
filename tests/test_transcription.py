@@ -256,7 +256,7 @@ class TestOpenAICompatibleWhisper(unittest.TestCase):
     """The common denominator, and the default.
 
     Most institutions run plain Whisper — faster-whisper, whisper.cpp, vLLM,
-    LocalAI, OpenAI itself — not the job-based API Osnabrück happens to have.
+    LocalAI, OpenAI itself — not the richer job-based API.
     Its `verbose_json` segments are in SECONDS, where MurmurAI uses
     milliseconds; getting that wrong would put every citation at the wrong time.
     """
@@ -391,7 +391,7 @@ class TestModelAndDiarizationConfig(unittest.TestCase):
         self.assertIn(b"large-v3-turbo", captured["body"])
 
     def test_no_model_means_the_server_decides(self):
-        # Osnabrück's deployment defaults to large-v3-turbo; not naming one lets
+        # A server has its own default model; not naming one lets
         # that stand rather than overriding it with a guess.
         provider = WhisperXTranscription(base_url="http://asr.example.org")
         self.assertEqual(provider.model, "")
